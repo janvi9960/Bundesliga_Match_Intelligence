@@ -1,10 +1,24 @@
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Python cache files
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Virtual environments
 .venv/
 venv/
 
+# Raw source data
 data/raw/
+
+# Local backups
+backups/
+*_backup.py
+Bundesliga_Match_Intelligence_clean_test/
+
+# Local testing utility
+test_sql_queries.py
