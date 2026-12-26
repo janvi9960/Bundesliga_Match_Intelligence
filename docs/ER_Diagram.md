@@ -39,7 +39,7 @@ erDiagram
         boolean is_finished
         integer attendance
         integer venue_id FK
-        timestamp last_update_source
+        timestamp_without_time_zone last_update_source
     }
 
     FACT_GOAL {
@@ -88,8 +88,8 @@ erDiagram
     ETL_RUN_LOG {
         bigint run_id PK
         varchar pipeline_name
-        timestamp start_time
-        timestamp end_time
+        timestamp_without_time_zone start_time
+        timestamp_without_time_zone end_time
         varchar status
         integer rows_processed
         text error_message
@@ -103,7 +103,7 @@ erDiagram
         varchar status
         integer failed_records
         text details
-        timestamp checked_at
+        timestamp_without_time_zone checked_at
     }
 
     DIM_LEAGUE ||--o{ FACT_MATCH : contains

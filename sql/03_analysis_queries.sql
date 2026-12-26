@@ -1,4 +1,4 @@
-
+﻿
 -- ============================================================
 -- Bundesliga Match Intelligence
 -- Dashboard SQL Queries
@@ -57,8 +57,8 @@ SELECT
 
 
 -- 2. SEASON SIMULATION RESULTS
--- Expected points and probability estimates by team.
--- Replace BL1 and 2025 with the required league and season.
+-- Latest available simulation snapshot by team.
+-- Replace bl1 and 2025 with the required league and season.
 
 SELECT
     t.team_name,
@@ -66,14 +66,20 @@ SELECT
     s.p_title,
     s.p_top4,
     s.p_relegation,
-    s.n_sims
+    s.n_sims,
+    s.as_of_matchday
 FROM sim_results s
 JOIN dim_team t
     ON s.team_id = t.team_id
-WHERE s.league_shortcut = 'BL1'
+WHERE s.league_shortcut = 'bl1'
   AND s.season_start_year = 2025
+  AND s.as_of_matchday = (
+      SELECT MAX(s2.as_of_matchday)
+      FROM sim_results s2
+      WHERE s2.league_shortcut = s.league_shortcut
+        AND s2.season_start_year = s.season_start_year
+  )
 ORDER BY s.expected_points DESC;
-
 
 -- 3. HISTORICAL ELO RATINGS
 -- Team ratings before and after each match.
@@ -91,7 +97,7 @@ JOIN dim_team t
     ON e.team_id = t.team_id
 JOIN fact_match m
     ON e.match_id = m.match_id
-WHERE m.league_shortcut = 'BL1'
+WHERE m.league_shortcut = 'bl1'
   AND m.season_start_year = 2025
 ORDER BY m.kickoff_utc;
 
@@ -125,7 +131,7 @@ JOIN dim_team ht
     ON m.home_team_id = ht.team_id
 JOIN dim_team at
     ON m.away_team_id = at.team_id
-WHERE m.league_shortcut = 'BL1'
+WHERE m.league_shortcut = 'bl1'
   AND m.season_start_year = 2025
   AND m.is_finished = TRUE
   AND m.home_goals_ft IS NOT NULL
@@ -151,6 +157,8 @@ WITH team_matches AS (
         END AS points
     FROM fact_match
     WHERE is_finished = TRUE
+  AND home_goals_ft IS NOT NULL
+  AND away_goals_ft IS NOT NULL
 
     UNION ALL
 
@@ -167,6 +175,8 @@ WITH team_matches AS (
         END AS points
     FROM fact_match
     WHERE is_finished = TRUE
+  AND home_goals_ft IS NOT NULL
+  AND away_goals_ft IS NOT NULL
 )
 
 SELECT
@@ -233,6 +243,8 @@ SELECT
 FROM fact_match
 
 WHERE is_finished = TRUE
+  AND home_goals_ft IS NOT NULL
+  AND away_goals_ft IS NOT NULL
 
 GROUP BY
     league_shortcut,
@@ -255,6 +267,8 @@ WITH team_goals AS (
         home_goals_ft AS goals
     FROM fact_match
     WHERE is_finished = TRUE
+      AND home_goals_ft IS NOT NULL
+      AND away_goals_ft IS NOT NULL
 
     UNION ALL
 
@@ -265,6 +279,9 @@ WITH team_goals AS (
         away_goals_ft AS goals
     FROM fact_match
     WHERE is_finished = TRUE
+      AND home_goals_ft IS NOT NULL
+      AND away_goals_ft IS NOT NULL
+
 )
 
 SELECT
@@ -287,7 +304,7 @@ ORDER BY
     tg.league_shortcut,
     tg.season_start_year,
     total_goals DESC;
-
+    
 -- ============================================================
 -- 8. GOALS BY MATCHDAY
 -- ============================================================
@@ -308,6 +325,8 @@ SELECT
 FROM fact_match
 
 WHERE is_finished = TRUE
+  AND home_goals_ft IS NOT NULL
+  AND away_goals_ft IS NOT NULL
 
 GROUP BY
     league_shortcut,

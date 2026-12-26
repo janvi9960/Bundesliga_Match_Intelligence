@@ -1,5 +1,5 @@
 ﻿
-# Bundesliga Match Intelligence â€” Index Performance Analysis
+# Bundesliga Match Intelligence - Index Performance Analysis
 
 ## 1. Objective
 
@@ -59,10 +59,10 @@ WHERE league_shortcut = 'bl1'
 
 | Metric | Result |
 |---|---:|
-| Execution time | 0.800 ms |
-| Planning time | 0.118 ms |
+| Execution time | 14.750 ms |
+| Planning time | 20.670 ms |
 | Rows returned | 306 |
-| Rows removed by filter | 9,486 |
+| Rows removed by filter | 10,098 |
 
 PostgreSQL examined the table and filtered out records that did not match the selected league and season.
 
@@ -85,10 +85,10 @@ WHERE league_shortcut = 'bl1'
 
 | Metric | Result |
 |---|---:|
-| Execution time | 1.195 ms |
-| Planning time | 0.174 ms |
+| Execution time | 1.005 ms |
+| Planning time | 0.545 ms |
 | Rows returned | 306 |
-| Heap blocks accessed | 4 |
+| Heap blocks accessed | 5 |
 
 PostgreSQL used a Bitmap Index Scan to identify matching records, followed by a Bitmap Heap Scan to retrieve the rows.
 
@@ -96,17 +96,17 @@ PostgreSQL used a Bitmap Index Scan to identify matching records, followed by a 
 
 | Metric | Sequential Scan | Indexed Scan |
 |---|---:|---:|
-| Execution time | 0.800 ms | 1.195 ms |
-| Planning time | 0.118 ms | 0.174 ms |
+| Execution time | 14.750 ms | 1.005 ms |
+| Planning time | 20.670 ms | 0.545 ms |
 | Rows returned | 306 | 306 |
 
-The indexed execution took approximately 49.4% longer in this test.
+The indexed execution was approximately 93.2% faster in this test.
 
 ## 7. Analysis and Findings
 
 - The composite index was successfully used by PostgreSQL.
 - Both execution plans returned the same 306 records.
-- The Sequential Scan was faster in this particular test.
+- The indexed execution was faster in this particular test.
 - The database contains 10,404 match records, which is relatively small.
 - For small tables, a Sequential Scan can be more efficient than index access because it avoids the additional index lookup and heap-fetch overhead.
 - The composite index remains useful for filtering by league and season as the database grows.
@@ -117,5 +117,5 @@ The performance experiment confirmed that the existing composite B-tree index wo
 
 However, the indexed query was slower than the Sequential Scan for this particular dataset and query. Therefore, index performance should be evaluated using actual execution plans and representative data rather than assuming that every index improves query speed.
 
-**Note:** Execution times are from individual test runs and may vary depending on database cache state and system load.
+**Note:** Execution times are from individual test runs and may vary depending on database cache state and system load. The sequential scan may have been affected by cold-cache or startup overhead. Repeated runs and median execution times would provide a more reliable comparison.
 

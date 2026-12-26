@@ -28,7 +28,7 @@ The objective is to transform raw football data into meaningful analytical insig
 | Database | PostgreSQL 17 |
 | Data processing | Pandas, NumPy |
 | Data visualization | Streamlit, Plotly |
-| Machine learning | Elo rating and probability calibration |
+| Predictive modelling | Elo rating and probability calibration |
 | Testing | Pytest |
 | Data source | OpenLigaDB |
 | Development environment | Visual Studio Code |
@@ -80,14 +80,17 @@ The schema is documented in `sql/01_schema.sql`.
 The Python ETL pipeline extracts, transforms and loads football data into PostgreSQL.
 
 **Full mode**
+
 - Processes locally available raw JSON data.
 - Transforms match, goal and league table records.
-- Loads data into PostgreSQL.
+- Loads processed data into PostgreSQL.
 
 **Incremental mode**
-- Refreshes raw data from OpenLigaDB.
-- Updates existing data and retrieves new fixtures.
-- Loads refreshed data into the database.
+
+- Refreshes raw match data from OpenLigaDB.
+- Retrieves newly available fixtures and updated match information.
+- Reprocesses the available raw data and reloads the database tables.
+- Recalculates dependent analytical outputs.
 
 The pipeline supports command-line execution:
 
@@ -113,18 +116,24 @@ Automated validation checks cover:
 - Elo rating integrity.
 - Simulation probability validity.
 
-The latest core validation covered 20 rules, with 16 passing and 4 warnings, and no error-level failures.
+The latest data quality validation covered 32 rules:
 
-The database validation also identified known data limitations, including missing venue information and historical league-table discrepancies.
+| Validation Result | Count |
+|---|---:|
+| Passed | 25 |
+| Warnings / Failed checks | 7 |
+| Error-level failures | 0 |
 
-Automated tests:
+The warnings relate to known source-data limitations, including unusual goal minutes, missing scorer names, missing scoring team identifiers, incomplete goal score snapshots, venue information and historical league-table discrepancies.
+
+Automated testing:
 
 **12 tests passed using Pytest.**
 
-Command:
+Command used:
 
 ```powershell
-python -m pytest -v
+python -m pytest -v --ignore=Bundesliga_Match_Intelligence_clean_test
 ```
 
 ### 8. SQL Analysis
@@ -143,7 +152,7 @@ The analysis includes:
 
 Index performance was also evaluated using PostgreSQL `EXPLAIN ANALYZE`.
 
-The indexed query used a bitmap heap scan and accessed fewer heap blocks. However, the measured execution time was slower than the forced sequential scan for the tested small dataset. This demonstrates that indexes do not automatically improve every query.
+The indexed query used a bitmap heap scan and accessed fewer heap blocks. However, the measured execution time was slower than the sequential scan for the tested small dataset. This demonstrates that indexes do not automatically improve every query.
 
 Detailed findings are documented in `docs/Index_Performance_Analysis.md`.
 
@@ -178,100 +187,4 @@ For draw predictions:
 - Average predicted probability: 26.38%
 - Observed draw frequency: 25.38%
 
-The results indicate reasonable overall calibration, although some probability ranges show differences between predicted and observed outcomes.
-
-The model is useful as an analytical prediction tool, not a guarantee of match results.
-
-### 10. Season Simulation
-
-The project includes a Monte Carlo season simulation model.
-
-Key features:
-
-- Simulates remaining league fixtures.
-- Uses Elo-based team strength to estimate scoring rates.
-- Uses Poisson goal generation.
-- Runs 10,000 simulations per league.
-- Uses NumPy vectorization.
-- Estimates expected final points and league positions.
-
-The model calculates:
-
-- Expected points.
-- Title probability.
-- Top-four probability.
-- Relegation probability.
-
-Simulation outputs are stored in the `sim_results` table.
-
-The simulation provides an estimate of possible season outcomes rather than a certain prediction.
-
-### 11. Streamlit Dashboard
-
-The project includes an interactive Streamlit dashboard connected to PostgreSQL.
-
-The dashboard includes:
-
-- Overview
-- Match Analysis
-- Elo Ratings
-- Season Simulation
-
-The dashboard provides analytical summaries, match information, team ratings and simulation results.
-
-Run the application using:
-
-```powershell
-python -m streamlit run dashboard/app.py --server.port 8502
-```
-
-Local application URL:
-
-`http://localhost:8502`
-
-### 12. Key Findings
-
-- The database contains more than 10,000 match records.
-- Historical football results can be transformed into structured analytical data.
-- The Elo model outperforms the selected baseline in both Brier score and accuracy.
-- Home, draw and away probabilities show different calibration patterns.
-- Monte Carlo simulation provides probabilistic estimates of league outcomes.
-- SQL indexes can reduce data access but should be evaluated using actual query performance.
-- Automated data validation helps identify missing and inconsistent source information.
-
-### 13. Limitations
-
-- Some historical records have missing scorer names, venue information and scoring team identifiers.
-- Certain historical league-table values differ from computed values.
-- Match prediction accuracy is limited and should not be interpreted as certainty.
-- Probability calibration varies across individual probability ranges.
-- Season simulations depend on model assumptions and the quality of available data.
-- Unfinished fixtures are included in the database but are not treated as completed match results.
-
-### 14. Future Improvements
-
-- Add more historical football competitions.
-- Compare Elo predictions with Poisson-based and other statistical models.
-- Improve missing-data handling.
-- Add additional dashboard filters and team comparison features.
-- Improve probability calibration.
-- Automate scheduled incremental data refreshes.
-- Add more model evaluation and monitoring reports.
-
-### 15. Conclusion
-
-Bundesliga Match Intelligence demonstrates an end-to-end football analytics workflow, from raw data extraction and PostgreSQL database design to data validation, SQL analysis, predictive modelling, season simulation and interactive visualization.
-
-The project combines data engineering and analytical modelling to transform historical football information into useful insights.
-
-The Elo model shows measurable improvement over the baseline, while the season simulation provides probabilistic estimates of league outcomes.
-
-Overall, the project establishes a foundation for further development of a reliable and extensible football analytics platform.
-
----
-
-**Project:** Bundesliga Match Intelligence  
-**Data source:** OpenLigaDB  
-**Database:** PostgreSQL  
-**Dashboard:** Streamlit  
-**Programming language:** Python
+The results indicate reasonable overall calibration, although some probability ranges show
