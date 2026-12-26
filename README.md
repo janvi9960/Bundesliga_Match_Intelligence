@@ -1,4 +1,4 @@
-﻿# Bundesliga Match Intelligence
+# Bundesliga Match Intelligence
 
 An end-to-end football analytics project focused on Germany's Bundesliga 1 (BL1) and Bundesliga 2 (BL2).
 
@@ -32,20 +32,20 @@ The project collects historical football match data, stores and validates it in 
 
 ```text
 Bundesliga_Match_Intelligence/
-¦
+�
 +-- dashboard/          # Streamlit dashboard
 +-- data/
-¦   +-- raw/            # Raw source data
+�   +-- raw/            # Raw source data
 +-- docs/               # Project documentation
 +-- outputs/
-¦   +-- processed/      # Processed datasets
+�   +-- processed/      # Processed datasets
 +-- sql/                # SQL queries
 +-- src/
-¦   +-- database/       # Database connection and loading
-¦   +-- etl/            # Data extraction and refresh
-¦   +-- models/         # Elo and season simulation models
-¦   +-- validation/     # Data quality checks
-¦   +-- pipeline.py     # Pipeline execution
+�   +-- database/       # Database connection and loading
+�   +-- etl/            # Data extraction and refresh
+�   +-- models/         # Elo and season simulation models
+�   +-- validation/     # Data quality checks
+�   +-- pipeline.py     # Pipeline execution
 +-- tests/              # Automated tests
 +-- .env.example        # Environment variable template
 +-- .gitignore
@@ -59,7 +59,7 @@ The project uses historical match data from OpenLigaDB for:
 - Bundesliga 1 (BL1)
 - Bundesliga 2 (BL2)
 
-The dataset covers the 2010–2026 seasons.
+The dataset covers the 2010�2026 seasons.
 
 The latest database contains:
 
@@ -80,14 +80,14 @@ PostgreSQL is used as the central relational database.
 
 Main database tables include:
 
-- `dim_team` – Team information.
-- `dim_venue` – Stadium and venue information.
-- `fact_match` – Match results and details.
-- `fact_goal` – Individual goal records.
-- `elo_rating` – Historical team Elo ratings.
-- `sim_results` – Season simulation results.
-- `dq_results` – Data quality validation results.
-- `etl_run_log` – Pipeline execution history.
+- `dim_team` � Team information.
+- `dim_venue` � Stadium and venue information.
+- `fact_match` � Match results and details.
+- `fact_goal` � Individual goal records.
+- `elo_rating` � Historical team Elo ratings.
+- `sim_results` � Season simulation results.
+- `dq_results` � Data quality validation results.
+- `etl_run_log` � Pipeline execution history.
 
 
 
@@ -177,7 +177,7 @@ Open: http://localhost:8502
 
 ### 1. Clone the Repository
 
-git clone https://github.com/YOUR_USERNAME/Bundesliga_Match_Intelligence.git
+git clone https://github.com/janvi9960/Bundesliga_Match_Intelligence.git
 
 cd Bundesliga_Match_Intelligence
 
@@ -207,19 +207,44 @@ Required variables:
 
 Never upload your .env file or database password to GitHub.
 
-### 5. Run the Pipeline
+### 5. Prepare Historical Raw Data
+
+The historical JSON files are not included in this GitHub repository.
+
+Before running the full pipeline, obtain the raw match and league-table JSON files and place them in:
+
+data/raw/
+
+Match files must follow this naming format:
+
+- bl1_2010.json, bl1_2011.json, ...
+- bl2_2010.json, bl2_2011.json, ...
+
+Each match JSON file must contain a list of match records.
+
+The raw data folder is excluded from GitHub through .gitignore.
+
+### 6. Run the Pipeline
+
+Full mode (uses locally available historical JSON files):
 
 python -m src.pipeline --mode full
 
-### 6. Run Automated Tests
+Incremental mode (refreshes API data before processing):
+
+python -m src.pipeline --mode incremental
+
+### 7. Run Automated Tests
 
 python -m pytest -v
 
-### 7. Launch the Dashboard
+### 8. Launch the Dashboard
 
 python -m streamlit run dashboard/app.py --server.port 8502
 
 ## Project Status
 
 The project includes historical data processing, PostgreSQL integration, Elo ratings, season simulations, data quality validation, automated tests, and an interactive dashboard.
+
+
 
