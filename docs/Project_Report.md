@@ -126,6 +126,29 @@ The latest data quality validation covered 32 rules:
 
 The warnings relate to known source-data limitations, including unusual goal minutes, missing scorer names, missing scoring team identifiers, incomplete goal score snapshots, venue information and historical league-table discrepancies.
 
+#### BL2 2010 League Table Source-Data Limitation
+
+The original OpenLigaDB source contains 18 placeholder league-table records for Bundesliga 2 (BL2), season 2010. These records contain zero matches played and zero points for every team.
+
+Investigation confirmed that this is an upstream source-data limitation rather than an ETL transformation error.
+
+To prevent incorrect validation results:
+
+- The original raw JSON and processed CSV records were preserved.
+- The 18 placeholder records were excluded from the `table_validation` comparison.
+- The remaining 594 valid league-table records were compared against points calculated from finished matches.
+
+**Final validation results:**
+
+| Metric | Result |
+|---|---:|
+| Validated records | 594 |
+| Exact point matches | 594 |
+| Point differences | 0 |
+| Excluded placeholder records | 18 |
+
+This ensures that invalid source placeholders do not produce misleading league-table validation failures.
+
 Automated testing:
 
 **12 tests passed using Pytest.**
@@ -135,6 +158,84 @@ Command used:
 ```powershell
 python -m pytest -v --ignore=Bundesliga_Match_Intelligence_clean_test
 ```
+
+#### Goal-Event Completeness and Historical Source-Data Limitations
+
+A comparison between final match scores and recorded goal events
+identified incomplete and inconsistent goal-event coverage.
+
+The analysis covered 10,062 finished matches with valid full-time scores.
+
+**Goal-event reconciliation:**
+
+| Metric | Result |
+|---|---:|
+| Finished matches analyzed | 10,062 |
+| Matches with fewer recorded events than final-score goals | 264 |
+| Matches with more recorded events than final-score goals | 108 |
+| Total mismatched matches | 372 |
+| Mismatch percentage | 3.70% |
+| Goals calculated from final match scores | 29,381 |
+| Recorded goal-event records | 28,862 |
+| Missing goal events (gross) | 633 |
+| Excess goal events (gross) | 114 |
+| Net difference | 519 |
+
+The net difference is calculated as:
+
+633 missing events - 114 excess events = 519 net difference.
+
+**Historical source-data investigation**
+
+Raw OpenLigaDB JSON files were inspected to determine whether
+the discrepancies originated in the source data or during ETL.
+
+Three seasons showed particularly significant source-level
+shortfalls:
+
+| League / Season | Finished Matches | Final-Score Goals | Raw Goal Events | Shortfall |
+|---|---:|---:|---:|---:|
+| BL1 2010 | 306 | 894 | 837 | 57 |
+| BL2 2010 | 306 | 835 | 533 | 302 |
+| BL2 2011 | 306 | 855 | 626 | 229 |
+| **Total** | **918** | **2,584** | **1,996** | **588** |
+
+Inspection of individual raw match records confirmed that some
+matches contain valid final scores but empty or incomplete
+`goals` arrays.
+
+For example, BL2 2010 match ID 10413 has a final score of 5-5
+but an empty goal-event array in the original JSON file.
+
+This confirms that significant historical goal-event gaps
+already exist in the source data and are not caused by the
+ETL transformation for the inspected records.
+
+**Data handling decision**
+
+- Original raw JSON and database records are preserved.
+- Final match scores remain the authoritative source for
+  match-level score analysis.
+- Goal-event records are used for event-level analysis with
+  the documented completeness limitation.
+- Missing events are not artificially generated from final scores.
+- Excess event records are retained pending further investigation.
+
+This limitation should be considered when interpreting
+goal-minute, scorer, penalty and other event-level analyses.
+
+#### Missing Venue Information
+
+Venue ID 52 contains NULL stadium and city values and is associated
+with home matches involving 43 different teams.
+
+This indicates an incorrect or placeholder venue mapping in the
+source data.
+
+To avoid misleading stadium-level attendance analysis, Query 18
+excludes records with missing or blank stadium names.
+
+Original match records are preserved in the database.
 
 ### 8. SQL Analysis
 
@@ -187,4 +288,17 @@ For draw predictions:
 - Average predicted probability: 26.38%
 - Observed draw frequency: 25.38%
 
-The results indicate reasonable overall calibration, although some probability ranges show
+The average predicted draw probability is close to the observed draw frequency,
+indicating reasonable aggregate calibration for draw predictions.
+
+This comparison evaluates overall calibration and does not imply that every
+probability range is perfectly calibrated.
+
+### Overall Model Findings
+
+The Elo model achieved a lower Brier score and higher accuracy than the
+baseline on the evaluation dataset.
+
+These results indicate that Elo ratings provide useful predictive information
+for Bundesliga match outcomes. However, the model's predictions remain
+probabilistic estimates and should not be interpreted as guaranteed results.

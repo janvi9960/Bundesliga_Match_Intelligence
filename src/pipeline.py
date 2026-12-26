@@ -207,31 +207,70 @@ def execute_pipeline_steps(mode):
     print("\n========== BUNDESLIGA MATCH INTELLIGENCE ==========")
     print("Execution mode:", mode.upper())
 
+    # STEP 0: Refresh API data only in incremental mode.
     if mode == "incremental":
 
         print("\n========== STEP 0: INCREMENTAL API REFRESH ==========")
 
-        refresh_raw_data()
+        changed_matches, total_matchdays, total_records = refresh_raw_data()
+
+        print("\n========== REFRESH SUMMARY ==========")
+        print("Changed matches:", len(changed_matches))
+        print("Matchdays checked:", total_matchdays)
+        print("API records retrieved:", total_records)
 
     else:
         print("\nFULL MODE: Using saved raw JSON files.")
         print("No API requests will be made.")
 
+    # STEP 1–4: Rebuild all processed CSV files.
+    # Required because data-quality validation reads these CSVs.
     rows_processed = transform_all_data()
 
+    # STEP 5: Database loading.
     print("\n========== STEP 5: DATABASE LOADING ==========")
-    load_database()
 
+    if mode == "full":
+
+        load_database()
+
+    else:
+
+        loaded_matches, loaded_goals = load_incremental_matches(
+            changed_matches
+        )
+
+        print("\n========== INCREMENTAL LOAD SUMMARY ==========")
+        print("Matches loaded:", loaded_matches)
+        print("Goals loaded:", loaded_goals)
+
+        # Update table validation after the changed matches are committed.
+        conn = get_connection()
+
+        try:
+            with conn.cursor() as cursor:
+                load_table_validation(cursor)
+
+            conn.commit()
+
+        except Exception:
+            conn.rollback()
+            raise
+
+        finally:
+            conn.close()
+
+    # STEP 6: Recalculate Elo ratings using database match history.
     print("\n========== STEP 6: ELO RATING CALCULATION ==========")
     run_elo()
 
+    # STEP 7: Run data-quality validation.
     print("\n========== STEP 7: DATA QUALITY VALIDATION ==========")
     validate_data()
 
     print("\n========== PIPELINE STEPS COMPLETED ==========")
 
     return rows_processed
-
 
 def run_pipeline(mode="full"):
     """Run the selected pipeline mode with three attempts."""

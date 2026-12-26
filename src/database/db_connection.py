@@ -1,15 +1,24 @@
 import os
+from pathlib import Path
+
 import psycopg2
+from dotenv import load_dotenv
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# Load project database settings from .env
+load_dotenv(PROJECT_ROOT / ".env", override=False)
 
 
 def get_connection():
-    """Create a PostgreSQL database connection using environment variables."""
+    """Create a PostgreSQL database connection using .env settings."""
 
     password = os.getenv("DB_PASSWORD")
 
     if not password:
         raise ValueError(
-            "DB_PASSWORD is missing. Set it in PowerShell before running the pipeline."
+            "DB_PASSWORD is missing. Check the project's .env file."
         )
 
     return psycopg2.connect(

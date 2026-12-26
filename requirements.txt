@@ -4,3 +4,4 @@ streamlit==1.68.0
 plotly==6.9.0
 pytest==9.2.0
 numpy==2.4.4
+python-dotenv==1.2.5

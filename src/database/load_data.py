@@ -1,33 +1,38 @@
 
 import json
 from pathlib import Path
+from datetime import datetime
 
 import pandas as pd
 from psycopg2.extras import execute_values
 
 from src.database.db_connection import get_connection
 
+
+# ============================================================
+# PROJECT PATHS
+# ============================================================
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
+
 MATCHES_CSV = PROJECT_ROOT / "outputs" / "processed" / "matches.csv"
 GOALS_CSV = PROJECT_ROOT / "outputs" / "processed" / "goals.csv"
 TABLES_CSV = PROJECT_ROOT / "outputs" / "processed" / "league_tables.csv"
+
 
 # ============================================================
 # HELPER FUNCTIONS
 # ============================================================
 
 def parse_timestamp(value):
-    """Parse timestamps while preserving timezone information."""
+    """Parse a timestamp while preserving timezone information."""
 
     if not value:
         return None
 
-    from datetime import datetime
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
-    return datetime.fromisoformat(
-        value.replace("Z", "+00:00")
-    )
 
 def clean_value(value):
     """Convert pandas missing values to Python None."""
@@ -36,6 +41,7 @@ def clean_value(value):
         return None
 
     return value
+
 
 def clean_integer(value):
     """Convert a value to integer or None."""
@@ -47,6 +53,7 @@ def clean_integer(value):
 
     return int(value)
 
+
 def clean_boolean(value):
     """Convert a value to boolean safely."""
 
@@ -57,8 +64,9 @@ def clean_boolean(value):
 
     return bool(value)
 
+
 # ============================================================
-# LOAD DIMENSIONS
+# 1. LOAD DIMENSIONS
 # ============================================================
 
 def load_dimensions(cursor):
@@ -70,17 +78,14 @@ def load_dimensions(cursor):
     for file_path in sorted(RAW_DIR.glob("*.json")):
 
         with open(file_path, "r", encoding="utf-8") as file:
-            records = json.load(file)
+            matches = json.load(file)
 
-        if not isinstance(records, list):
+        if not isinstance(matches, list):
             continue
 
-        for match in records:
+        for match in matches:
 
-            if (
-                not isinstance(match, dict)
-                or "matchID" not in match
-            ):
+            if not isinstance(match, dict) or "matchID" not in match:
                 continue
 
             for key in ("team1", "team2"):
@@ -111,51 +116,42 @@ def load_dimensions(cursor):
                     city.strip() or None if city else None
                 )
 
+    # Load teams.
     if teams:
 
         execute_values(
             cursor,
             """
-            INSERT INTO dim_team (
-                team_id,
-                team_name,
-                short_name,
-                icon_url
-            )
+            INSERT INTO dim_team
+                (team_id, team_name, short_name, icon_url)
             VALUES %s
             ON CONFLICT (team_id) DO UPDATE SET
                 team_name = EXCLUDED.team_name,
                 short_name = COALESCE(
-                    EXCLUDED.short_name,
-                    dim_team.short_name
+                    EXCLUDED.short_name, dim_team.short_name
                 ),
                 icon_url = COALESCE(
-                    EXCLUDED.icon_url,
-                    dim_team.icon_url
+                    EXCLUDED.icon_url, dim_team.icon_url
                 )
             """,
             list(teams.values())
         )
 
+    # Load venues.
     if venues:
 
         execute_values(
             cursor,
             """
-            INSERT INTO dim_venue (
-                venue_id,
-                stadium,
-                city
-            )
+            INSERT INTO dim_venue
+                (venue_id, stadium, city)
             VALUES %s
             ON CONFLICT (venue_id) DO UPDATE SET
                 stadium = COALESCE(
-                    EXCLUDED.stadium,
-                    dim_venue.stadium
+                    EXCLUDED.stadium, dim_venue.stadium
                 ),
                 city = COALESCE(
-                    EXCLUDED.city,
-                    dim_venue.city
+                    EXCLUDED.city, dim_venue.city
                 )
             """,
             list(venues.values())
@@ -164,20 +160,23 @@ def load_dimensions(cursor):
     print("Unique teams:", len(teams))
     print("Unique venues:", len(venues))
 
+
 # ============================================================
-# LOAD FACT MATCHES
+# 2. LOAD FACT MATCHES
 # ============================================================
 
 def load_fact_matches(cursor):
-    """Load historical and current-season matches into fact_match."""
+    """Load match records into fact_match."""
 
     if not MATCHES_CSV.exists():
+
         raise FileNotFoundError(
             f"Processed matches file not found: {MATCHES_CSV}"
         )
 
     df = pd.read_csv(MATCHES_CSV)
 
+    # Validate required CSV columns.
     required_columns = [
         "match_id",
         "home_goals",
@@ -187,11 +186,15 @@ def load_fact_matches(cursor):
     for column in required_columns:
 
         if column not in df.columns:
+
             raise ValueError(
                 f"Required column missing from matches.csv: {column}"
             )
 
+    df["match_id"] = df["match_id"].astype(int)
+
     if df["match_id"].duplicated().any():
+
         raise ValueError(
             "Duplicate match IDs found in matches.csv"
         )
@@ -201,6 +204,7 @@ def load_fact_matches(cursor):
     rows = []
     seen_match_ids = set()
 
+    # Read raw JSON files.
     for file_path in sorted(RAW_DIR.glob("*.json")):
 
         with open(file_path, "r", encoding="utf-8") as file:
@@ -211,15 +215,14 @@ def load_fact_matches(cursor):
 
         for match in matches:
 
-            if (
-                not isinstance(match, dict)
-                or "matchID" not in match
-            ):
+            if not isinstance(match, dict) or "matchID" not in match:
                 continue
 
             match_id = int(match["matchID"])
 
+            # Detect duplicate raw match IDs.
             if match_id in seen_match_ids:
+
                 raise ValueError(
                     f"Duplicate match ID in raw files: {match_id}"
                 )
@@ -227,6 +230,7 @@ def load_fact_matches(cursor):
             seen_match_ids.add(match_id)
 
             if match_id not in match_lookup:
+
                 raise ValueError(
                     f"Match {match_id} missing from matches.csv"
                 )
@@ -238,6 +242,7 @@ def load_fact_matches(cursor):
             group = match.get("group") or {}
             location = match.get("location") or {}
 
+            # Extract halftime scores.
             halftime = next(
                 (
                     result
@@ -248,15 +253,16 @@ def load_fact_matches(cursor):
             )
 
             halftime_home = (
-                halftime.get("pointsTeam1")
+                clean_integer(halftime.get("pointsTeam1"))
                 if halftime else None
             )
 
             halftime_away = (
-                halftime.get("pointsTeam2")
+                clean_integer(halftime.get("pointsTeam2"))
                 if halftime else None
             )
 
+            # Validate UTC kickoff timestamp.
             kickoff = parse_timestamp(
                 match.get("matchDateTimeUTC")
             )
@@ -266,6 +272,7 @@ def load_fact_matches(cursor):
                 or kickoff.utcoffset() is None
                 or kickoff.utcoffset().total_seconds() != 0
             ):
+
                 raise ValueError(
                     f"Invalid UTC kickoff timestamp for match {match_id}"
                 )
@@ -274,15 +281,12 @@ def load_fact_matches(cursor):
                 match.get("lastUpdateDateTime")
             )
 
-            # ------------------------------------------------
-            # FINAL SCORE HANDLING
-            # ------------------------------------------------
-
-            home_goals = clean_value(
+            # Read final scores.
+            home_goals = clean_integer(
                 csv_match["home_goals"]
             )
 
-            away_goals = clean_value(
+            away_goals = clean_integer(
                 csv_match["away_goals"]
             )
 
@@ -294,28 +298,16 @@ def load_fact_matches(cursor):
             if is_finished and (
                 home_goals is None or away_goals is None
             ):
+
                 raise ValueError(
                     f"Finished match {match_id} is missing "
-                    "its official final score."
+                    f"its official final score."
                 )
 
-            # Unfinished matches are allowed to have NULL scores.
-            home_goals = (
-                int(home_goals)
-                if home_goals is not None
-                else None
+            # Unfinished matches may have NULL final scores.
+            attendance = clean_integer(
+                match.get("numberOfViewers")
             )
-
-            away_goals = (
-                int(away_goals)
-                if away_goals is not None
-                else None
-            )
-
-            attendance = match.get("numberOfViewers")
-
-            if attendance is not None:
-                attendance = int(attendance)
 
             rows.append((
                 match_id,
@@ -335,10 +327,7 @@ def load_fact_matches(cursor):
                 last_update
             ))
 
-    # --------------------------------------------------------
-    # VALIDATE MATCH COUNTS
-    # --------------------------------------------------------
-
+    # Validate match counts.
     if len(rows) != len(df):
 
         raise ValueError(
@@ -346,18 +335,16 @@ def load_fact_matches(cursor):
             f"Raw matches: {len(rows)}, CSV matches: {len(df)}"
         )
 
-    csv_match_ids = set(df["match_id"].astype(int))
-    
+    # Validate match IDs between raw JSON and processed CSV.
+    csv_match_ids = set(df["match_id"])
+
     if seen_match_ids != csv_match_ids:
 
         raise ValueError(
             "Raw match IDs and processed CSV match IDs do not match."
         )
 
-    # --------------------------------------------------------
-    # UPSERT FACT MATCHES
-    # --------------------------------------------------------
-
+    # Insert or update fact matches.
     if rows:
 
         execute_values(
@@ -421,8 +408,9 @@ def load_fact_matches(cursor):
         )
     )
 
+
 # ============================================================
-# LOAD FACT GOALS
+# 3. LOAD FACT GOALS
 # ============================================================
 
 def load_fact_goals(cursor):
@@ -431,6 +419,7 @@ def load_fact_goals(cursor):
     print("\n========== LOADING FACT GOALS ==========")
 
     if not GOALS_CSV.exists():
+
         raise FileNotFoundError(
             f"Processed goals file not found: {GOALS_CSV}"
         )
@@ -450,9 +439,11 @@ def load_fact_goals(cursor):
         "is_overtime"
     ]
 
+    # Validate required columns.
     for column in columns:
 
         if column not in goals_df.columns:
+
             raise ValueError(
                 f"Required column missing from goals.csv: {column}"
             )
@@ -462,15 +453,19 @@ def load_fact_goals(cursor):
     rows = []
     seen_goal_ids = set()
 
-    for row in goals_df.itertuples(
-        index=False,
-        name=None
-    ):
+    for row in goals_df.itertuples(index=False, name=None):
 
-        goal_id = int(row[0])
-        match_id = int(row[1])
+        goal_id = clean_integer(row[0])
+        match_id = clean_integer(row[1])
+
+        if goal_id is None or match_id is None:
+
+            raise ValueError(
+                "Goal ID or match ID is missing in goals.csv."
+            )
 
         if goal_id in seen_goal_ids:
+
             raise ValueError(
                 f"Duplicate goal ID found: {goal_id}"
             )
@@ -490,8 +485,8 @@ def load_fact_goals(cursor):
             clean_boolean(row[9])
         ))
 
-    # Full mode replaces the complete goal dataset.
-    # This also removes goals deleted or corrected in the API.
+    # Full reload replaces the complete goal dataset.
+    # This removes deleted or corrected source goal records.
     cursor.execute("DELETE FROM fact_goal")
 
     if rows:
@@ -518,33 +513,43 @@ def load_fact_goals(cursor):
         )
 
     print("Fact goals loaded:", len(rows))
+
     print(
         "Missing minutes:",
         goals_df["match_minute"].isna().sum()
     )
+
     print(
         "Missing scorer names:",
         goals_df["scorer_name"].isna().sum()
     )
+
     print(
         "Missing home scores:",
         goals_df["score_team1"].isna().sum()
     )
+
     print(
         "Missing away scores:",
         goals_df["score_team2"].isna().sum()
     )
 
+
 # ============================================================
-# LOAD TABLE VALIDATION
+# 4. LOAD TABLE VALIDATION
 # ============================================================
 
 def load_table_validation(cursor):
-    """Compare official league-table points with calculated points."""
+    """Compare valid official standings with calculated points.
+
+    BL2 2010 is excluded because its source JSON contains
+    placeholder standings with zero matches and zero points.
+    """
 
     print("\n========== LOADING TABLE VALIDATION ==========")
 
     if not TABLES_CSV.exists():
+
         raise FileNotFoundError(
             f"League tables file not found: {TABLES_CSV}"
         )
@@ -561,6 +566,7 @@ def load_table_validation(cursor):
     for column in required_columns:
 
         if column not in tables_df.columns:
+
             raise ValueError(
                 f"Required column missing from league_tables.csv: {column}"
             )
@@ -614,7 +620,6 @@ def load_table_validation(cursor):
     """
 
     cursor.execute(query)
-
     computed_rows = cursor.fetchall()
 
     computed_lookup = {
@@ -623,12 +628,20 @@ def load_table_validation(cursor):
     }
 
     rows = []
+    skipped_placeholder_rows = 0
 
     for row in tables_df.itertuples(index=False):
 
         league = row.league
         season = int(row.season)
         team_id = int(row.team_id)
+
+        # Exclude invalid BL2 2010 placeholder standings.
+        if league == "bl2" and season == 2010:
+
+            skipped_placeholder_rows += 1
+            continue
+
         official_points = int(row.points)
 
         computed_points = computed_lookup.get(
@@ -636,9 +649,7 @@ def load_table_validation(cursor):
             0
         )
 
-        points_diff = (
-            official_points - computed_points
-        )
+        points_diff = official_points - computed_points
 
         rows.append((
             league,
@@ -649,39 +660,49 @@ def load_table_validation(cursor):
             points_diff
         ))
 
+    # Remove previously loaded invalid placeholder records.
+    cursor.execute(
+        """
+        DELETE FROM table_validation
+        WHERE league_shortcut = 'bl2'
+          AND season_start_year = 2010
+        """
+    )
+
+    insert_query = """
+        INSERT INTO table_validation (
+            league_shortcut,
+            season_start_year,
+            team_id,
+            official_points,
+            computed_points,
+            points_diff
+        )
+        VALUES %s
+
+        ON CONFLICT (
+            league_shortcut,
+            season_start_year,
+            team_id
+        )
+
+        DO UPDATE SET
+            official_points = EXCLUDED.official_points,
+            computed_points = EXCLUDED.computed_points,
+            points_diff = EXCLUDED.points_diff;
+    """
+
     if rows:
 
         execute_values(
             cursor,
-            """
-            INSERT INTO table_validation (
-                league_shortcut,
-                season_start_year,
-                team_id,
-                official_points,
-                computed_points,
-                points_diff
-            )
-            VALUES %s
-
-            ON CONFLICT (
-                league_shortcut,
-                season_start_year,
-                team_id
-            )
-            DO UPDATE SET
-                official_points = EXCLUDED.official_points,
-                computed_points = EXCLUDED.computed_points,
-                points_diff = EXCLUDED.points_diff
-            """,
+            insert_query,
             rows,
             page_size=500
         )
 
-    print(
-        "Table validation records loaded:",
-        len(rows)
-    )
+    print("Valid table validation records loaded:", len(rows))
+    print("Placeholder rows skipped:", skipped_placeholder_rows)
 
     print(
         "Exact point matches:",
@@ -693,12 +714,13 @@ def load_table_validation(cursor):
         sum(1 for row in rows if row[5] != 0)
     )
 
+
 # ============================================================
-# FULL DATABASE LOAD
+# 5. FULL DATABASE LOAD
 # ============================================================
 
 def main():
-    """Execute a complete database load in one transaction."""
+    """Execute the complete database loading process."""
 
     conn = get_connection()
 
@@ -731,8 +753,9 @@ def main():
 
         conn.close()
 
+
 # ============================================================
-# INCREMENTAL MATCH AND GOAL LOAD
+# 6. INCREMENTAL MATCH AND GOAL LOADING
 # ============================================================
 
 def load_incremental_matches(changed_matches):
@@ -763,12 +786,12 @@ def load_incremental_matches(changed_matches):
     for match in changed_matches:
 
         if not isinstance(match, dict):
+
             raise ValueError(
                 "Invalid changed match record."
             )
 
         clean = transform_match(match)
-
         match_id = clean["match_id"]
 
         if match_id is None or match_id in seen_match_ids:
@@ -784,10 +807,7 @@ def load_incremental_matches(changed_matches):
         group = match.get("group") or {}
         location = match.get("location") or {}
 
-        # ----------------------------------------------------
-        # COLLECT TEAMS
-        # ----------------------------------------------------
-
+        # Collect dimension records.
         for team in (team1, team2):
 
             team_id = team.get("teamId")
@@ -800,10 +820,6 @@ def load_incremental_matches(changed_matches):
                     team.get("shortName"),
                     team.get("teamIconUrl")
                 )
-
-        # ----------------------------------------------------
-        # COLLECT VENUES
-        # ----------------------------------------------------
 
         venue_id = location.get("locationID")
 
@@ -818,10 +834,7 @@ def load_incremental_matches(changed_matches):
                 city.strip() or None if city else None
             )
 
-        # ----------------------------------------------------
-        # HALFTIME SCORE
-        # ----------------------------------------------------
-
+        # Extract halftime scores.
         halftime = next(
             (
                 result
@@ -832,54 +845,40 @@ def load_incremental_matches(changed_matches):
         )
 
         halftime_home = (
-            halftime.get("pointsTeam1")
+            clean_integer(halftime.get("pointsTeam1"))
             if halftime else None
         )
 
         halftime_away = (
-            halftime.get("pointsTeam2")
+            clean_integer(halftime.get("pointsTeam2"))
             if halftime else None
         )
 
-        # ----------------------------------------------------
-        # TIMESTAMPS
-        # ----------------------------------------------------
-
+        # Validate kickoff timestamp.
         kickoff = parse_timestamp(
             match.get("matchDateTimeUTC")
         )
 
-        if (
-            kickoff is None
-            or kickoff.utcoffset() is None
-            or kickoff.utcoffset().total_seconds() != 0
-        ):
+        if kickoff is None or kickoff.utcoffset() is None:
 
             raise ValueError(
                 f"Missing or invalid UTC kickoff for match {match_id}"
+            )
+
+        if kickoff.utcoffset().total_seconds() != 0:
+
+            raise ValueError(
+                f"Kickoff is not UTC for match {match_id}"
             )
 
         last_update = parse_timestamp(
             match.get("lastUpdateDateTime")
         )
 
-        # ----------------------------------------------------
-        # FINAL SCORE
-        # ----------------------------------------------------
+        home_goals = clean_integer(clean["home_goals"])
+        away_goals = clean_integer(clean["away_goals"])
 
-        home_goals = clean_value(
-            clean["home_goals"]
-        )
-
-        away_goals = clean_value(
-            clean["away_goals"]
-        )
-
-        is_finished = bool(
-            clean["is_finished"]
-        )
-
-        if is_finished and (
+        if clean["is_finished"] and (
             home_goals is None or away_goals is None
         ):
 
@@ -887,22 +886,9 @@ def load_incremental_matches(changed_matches):
                 f"Finished match {match_id} has no verified final score."
             )
 
-        home_goals = (
-            int(home_goals)
-            if home_goals is not None
-            else None
+        attendance = clean_integer(
+            match.get("numberOfViewers")
         )
-
-        away_goals = (
-            int(away_goals)
-            if away_goals is not None
-            else None
-        )
-
-        attendance = match.get("numberOfViewers")
-
-        if attendance is not None:
-            attendance = int(attendance)
 
         match_rows.append((
             match_id,
@@ -916,16 +902,13 @@ def load_incremental_matches(changed_matches):
             halftime_away,
             home_goals,
             away_goals,
-            is_finished,
+            bool(clean["is_finished"]),
             attendance,
             venue_id,
             last_update
         ))
 
-        # ----------------------------------------------------
-        # TRANSFORM COMPLETE GOAL SET
-        # ----------------------------------------------------
-
+        # Transform and collect goal records.
         for goal in transform_goals(match):
 
             goal_id = goal["goal_id"]
@@ -951,20 +934,14 @@ def load_incremental_matches(changed_matches):
                 clean_boolean(goal["is_overtime"])
             ))
 
-    # ========================================================
-    # DATABASE TRANSACTION
-    # ========================================================
-
+    # Start database transaction.
     conn = get_connection()
 
     try:
 
         with conn.cursor() as cursor:
 
-            # ------------------------------------------------
-            # UPDATE TEAM DIMENSIONS
-            # ------------------------------------------------
-
+            # Update teams.
             if teams:
 
                 execute_values(
@@ -992,10 +969,7 @@ def load_incremental_matches(changed_matches):
                     list(teams.values())
                 )
 
-            # ------------------------------------------------
-            # UPDATE VENUE DIMENSIONS
-            # ------------------------------------------------
-
+            # Update venues.
             if venues:
 
                 execute_values(
@@ -1021,10 +995,7 @@ def load_incremental_matches(changed_matches):
                     list(venues.values())
                 )
 
-            # ------------------------------------------------
-            # UPSERT CHANGED MATCH RECORDS
-            # ------------------------------------------------
-
+            # Update matches.
             execute_values(
                 cursor,
                 """
@@ -1067,13 +1038,9 @@ def load_incremental_matches(changed_matches):
                 page_size=500
             )
 
-            # ------------------------------------------------
-            # DELETE OLD GOALS FOR CHANGED MATCHES
-            # ------------------------------------------------
-
+            # Delete previous goals for changed matches.
             match_ids = [
-                row[0]
-                for row in match_rows
+                row[0] for row in match_rows
             ]
 
             cursor.execute(
@@ -1084,10 +1051,7 @@ def load_incremental_matches(changed_matches):
                 (match_ids,)
             )
 
-            # ------------------------------------------------
-            # INSERT REFRESHED COMPLETE GOAL SETS
-            # ------------------------------------------------
-
+            # Insert complete refreshed goal records.
             if goal_rows:
 
                 execute_values(
@@ -1134,8 +1098,9 @@ def load_incremental_matches(changed_matches):
 
         conn.close()
 
+
 # ============================================================
-# RUN DIRECTLY
+# MAIN EXECUTION
 # ============================================================
 
 if __name__ == "__main__":
