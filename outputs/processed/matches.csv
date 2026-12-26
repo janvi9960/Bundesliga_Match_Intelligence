@@ -10238,9 +10238,9 @@ match_id,league,season,match_date,home_team_id,home_team,away_team_id,away_team,
 83753,bl2,2026,2026-12-19T12:00:00+00:00,98,FC St. Pauli,54,Hertha BSC,1.0,4.0,Away Win,,,,True,True
 83765,bl2,2026,2026-12-19T12:00:00+00:00,105,Karlsruher SC,177,Dynamo Dresden,3.0,4.0,Away Win,,,,True,True
 83762,bl2,2026,2026-12-19T19:30:00+00:00,129,VfL Bochum,78,1. FC Magdeburg,2.0,3.0,Away Win,,,,True,True
-83755,bl2,2026,2026-12-20T12:30:00+00:00,199,1. FC Heidenheim 1846,74,Eintracht Braunschweig,3.0,2.0,Home Win,,,,True,True
-83756,bl2,2026,2026-12-20T12:30:00+00:00,55,Hannover 96,76,1. FC Kaiserslautern,3.0,1.0,Home Win,,,,True,True
-83757,bl2,2026,2026-12-20T12:30:00+00:00,118,SV Darmstadt 98,115,SpVgg Greuther Fürth,2.0,0.0,Home Win,,,,True,True
+83755,bl2,2026,2026-12-20T12:30:00+00:00,199,1. FC Heidenheim 1846,74,Eintracht Braunschweig,3.0,2.0,Home Win,411.0,Heidenheim,Voith-Arena,True,True
+83756,bl2,2026,2026-12-20T12:30:00+00:00,55,Hannover 96,76,1. FC Kaiserslautern,3.0,1.0,Home Win,1821.0,Hannover,Heinz-von-Heiden-Arena,True,True
+83757,bl2,2026,2026-12-20T12:30:00+00:00,118,SV Darmstadt 98,115,SpVgg Greuther Fürth,2.0,0.0,Home Win,948.0,Darmstadt,Merck-Stadion am Böllenfalltor,True,True
 83774,bl2,2026,2027-01-15T17:30:00+00:00,83,DSC Arminia Bielefeld,55,Hannover 96,,,,,,,False,False
 83777,bl2,2026,2027-01-15T17:30:00+00:00,115,SpVgg Greuther Fürth,105,Karlsruher SC,,,,,,,False,False
 83773,bl2,2026,2027-01-16T12:00:00+00:00,104,Holstein Kiel,129,VfL Bochum,,,,,,,False,False
