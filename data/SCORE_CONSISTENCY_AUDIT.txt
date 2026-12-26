@@ -1,0 +1,43 @@
+BUNDESLIGA MATCH INTELLIGENCE
+SCORE CONSISTENCY AUDIT
+
+1. PURPOSE
+Compare official final match scores with the cumulative scores
+recorded in the goal-event data.
+
+2. DATASET
+Total match records: 9,792
+Total goal records: 27,983
+Matches compared: 7,917
+Matches with score mismatches: 81
+
+3. MISMATCH CLASSIFICATION
+Different score totals: 78
+Same total goals, different distribution: 3
+Total mismatches: 81
+
+4. INVESTIGATION FINDINGS
+Goal IDs do not always follow chronological order.
+Goal records may contain missing or inconsistent information.
+Some cumulative goal scores do not agree with official final results.
+
+Example:
+Match ID: 10173
+Teams: VfL Wolfsburg vs Borussia Dortmund
+Official final score: 0-3
+Last recorded cumulative goal score: 3-0
+
+5. DATA HANDLING POLICY
+- Official After90Minutes result is the source of truth for match scores.
+- Preserve original goal-event records.
+- Do not manually reverse or modify scores.
+- Do not delete mismatched matches or goal records.
+- Flag inconsistencies for transparency.
+- Use official match results for match-level analysis.
+- Use goal-event data for event-level analysis with appropriate
+  data-quality limitations.
+
+6. CONCLUSION
+The comparison identified 81 potential score inconsistencies.
+These findings are retained as data-quality observations.
+The original API data remains unchanged.

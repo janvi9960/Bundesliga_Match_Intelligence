@@ -1,0 +1,43 @@
+BUNDESLIGA MATCH INTELLIGENCE
+DATA VALIDATION REPORT
+
+1. DATASET SUMMARY
+Total matches: 9,792
+Total goals: 27,983
+League table records: 576
+
+2. DUPLICATE VALIDATION
+Duplicate match IDs: 0
+Duplicate goal IDs: 0
+Duplicate team-season records: 0
+
+3. MISSING DATA
+Missing essential match values: 0
+Missing scorer names: 3,407
+Missing scoring team IDs: 220
+
+4. SCORE VALIDATION
+Negative home scores: 0
+Negative away scores: 0
+
+5. MATCH OUTCOME VALIDATION
+Incorrect outcomes: 0
+Home wins: 4,311
+Away wins: 2,938
+Draws: 2,543
+
+6. RELATIONSHIP VALIDATION
+Goals without matching match records: 0
+
+7. SCORE CONSISTENCY
+Matches compared: 7,917
+Potential score inconsistencies: 81
+
+8. CONCLUSION
+The processed datasets passed the essential
+structural, duplicate, score and outcome checks.
+
+Known API data-quality limitations have been
+identified and documented.
+
+Original source records are preserved.

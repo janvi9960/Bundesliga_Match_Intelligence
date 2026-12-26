@@ -1,0 +1,6 @@
+pandas==3.0.2
+psycopg2-binary==2.9.13
+streamlit==1.68.0
+plotly==6.9.0
+pytest==9.2.0
+numpy==2.4.4

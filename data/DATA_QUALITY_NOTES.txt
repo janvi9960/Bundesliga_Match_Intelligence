@@ -1,0 +1,67 @@
+﻿BUNDESLIGA MATCH INTELLIGENCE
+RAW DATA QUALITY NOTES
+================================
+
+1. DATA COLLECTION
+- 16 seasons: 2010 to 2025
+- 2 leagues: Bundesliga 1 and Bundesliga 2
+- 32 match JSON files
+- 32 official league table JSON files
+- Total raw files: 64
+- Total match records: 9,792
+- All 64 JSON files passed JSON validation.
+
+2. MATCH RESULTS
+- 9,486 matches have After90Minutes result type.
+- 306 Bundesliga 2 matches from 2010 use the historical
+  Endergebnis fallback.
+- Historical fallback is verified using resultDescription
+  containing "offiziellen Spielzeit".
+
+3. GOAL DATA
+- Total goal records: 27,983
+- Missing scorer: 3,407
+- Missing scoring team: 220
+- Missing minute: 3,361
+- Matches without goal records: 781
+- Empty goal lists may represent 0-0 matches.
+- Missing fields must be preserved as NULL.
+
+4. VENUE DATA
+- Both city and stadium available: 3,057 matches.
+- Both city and stadium missing: 6,466 matches.
+- City only: 221 matches.
+- Stadium only: 48 matches.
+- Total matches audited: 9,792.
+- Venue information is inconsistent across seasons.
+- Some API records have location set to null.
+- Missing venue information must not be invented.
+
+5. DATA CLEANING POLICY
+- Preserve original raw JSON files.
+- Do not delete matches with missing fields.
+- Store unavailable values as NULL.
+- Apply explicit result-selection rules.
+- Record data-quality issues for reporting.
+
+SOURCE DATA ANOMALY: BL2 2010 OFFICIAL TABLE
+
+The OpenLigaDB official table endpoint returned 18 team records
+for Bundesliga 2, season 2010.
+
+All records contained zero values for:
+- Points
+- Matches played
+- Goals scored
+- Goals conceded
+- Wins
+- Draws
+- Losses
+
+Independent calculations using match results produced
+non-zero and realistic team points.
+
+This is a source-data limitation, not a calculation error.
+
+The original API values have been preserved without modification.
+The affected records are documented for transparency.
