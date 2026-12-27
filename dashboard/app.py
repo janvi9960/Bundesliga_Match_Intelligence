@@ -260,7 +260,7 @@ st.sidebar.markdown(
 
 if page == "Overview":
 
-    from dashboard.data_loader import load_overview_stats
+    from data_loader import load_overview_stats
 
     st.markdown(
         '<div class="section-title">PROJECT OVERVIEW</div>',
@@ -528,7 +528,7 @@ if page == "Overview":
 
 elif page == "Season Simulation":
 
-    from dashboard.data_loader import load_simulation_results
+    from data_loader import load_simulation_results
 
     st.markdown(
         '<div class="section-title">SEASON SIMULATION</div>',
@@ -653,7 +653,7 @@ elif page == "Season Simulation":
 
 elif page == "Elo Ratings":
 
-    from dashboard.data_loader import load_elo_data
+    from data_loader import load_elo_data
 
     st.markdown(
         '<div class="section-title">ELO RATINGS</div>',
@@ -817,7 +817,7 @@ elif page == "Elo Ratings":
 
 elif page == "Match Analysis":
 
-    from dashboard.data_loader import load_match_analysis
+    from data_loader import load_match_analysis
 
     st.markdown(
         '<div class="section-title">MATCH ANALYSIS</div>',

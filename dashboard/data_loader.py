@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from dashboard.db_connection import get_connection
+from db_connection import get_connection
 
 
 @st.cache_data(ttl=300)
